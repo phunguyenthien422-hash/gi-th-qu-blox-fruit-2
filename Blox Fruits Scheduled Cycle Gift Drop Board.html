@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bảng Giờ Thả Quà • Blox Fruits</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .nums-board {
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum" 1, "zero" 1;
+        }
+        @keyframes pulseUrgent {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.28), 0 24px 60px -15px rgba(244, 63, 94, 0.35);
+            }
+            50% {
+                box-shadow: 0 0 0 8px rgba(244, 63, 94, 0), 0 28px 70px -12px rgba(244, 63, 94, 0.5);
+            }
+        }
+        .urgent-board {
+            animation: pulseUrgent 1.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#070b14] text-slate-100 antialiased selection:bg-amber-400/25 selection:text-amber-200 flex items-center justify-center p-4 sm:p-6">
+    <!-- Hiệu ứng ánh sáng nền nhẹ kiểu bảng sự kiện game -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
+        <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[44rem] h-[22rem] rounded-full bg-amber-500/10 blur-3xl"></div>
+        <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[38rem] h-[16rem] rounded-full bg-sky-500/10 blur-3xl"></div>
+    </div>
+
+    <main class="relative w-full max-w-3xl space-y-3.5">
+        <!-- Banner cảnh báo ngắn gọn khi còn <= 10 phút -->
+        <div id="alertStrip" class="hidden rounded-2xl bg-rose-500/15 border border-rose-500/45 px-4 py-3 flex items-center justify-between gap-3 backdrop-blur-md">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-rose-400 animate-ping"></span>
+                <span id="alertStripText" class="text-xs sm:text-sm font-bold text-rose-200 truncate">
+                    Sắp thả quà! Còn dưới 10 phút.
+                </span>
+            </div>
+            <button id="btnHideAlert" type="button" class="shrink-0 text-xs font-semibold text-rose-200/80 hover:text-white px-2.5 py-1 rounded-lg bg-rose-500/20 transition">
+                Ẩn
+            </button>
+        </div>
+
+        <!-- Bảng hiển thị chính phong cách bảng giờ khu nhặt quà -->
+        <section id="giftBoard" class="rounded-3xl bg-slate-900/90 border border-slate-700/80 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl overflow-hidden transition-colors duration-300">
+            <!-- Thanh tiêu đề bảng -->
+            <div class="px-5 sm:px-7 py-3.5 bg-gradient-to-r from-amber-500/15 via-slate-800/60 to-sky-500/15 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+                    <span class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-amber-300 truncate">
+                        GIFT DROP • BLOX FRUITS
+                    </span>
+                </div>
+                <span id="boardBadge" class="shrink-0 text-[11px] sm:text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700/80">
+                    CHU KỲ 2H
+                </span>
+            </div>
+
+            <!-- 3 ô thông tin cốt lõi: Giờ hiện tại | Giờ thả quà tiếp theo | Còn bao nhiêu phút/giây -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/90">
+                <!-- 1. Giờ hiện tại -->
+                <div class="p-5 sm:p-6 flex flex-col items-center justify-center text-center">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                        Giờ hiện tại
+                    </span>
+                    <div id="nowClock" class="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-slate-100 nums-board">
+                        00:00:00
+                    </div>
+                </div>
+
+                <!-- 2. Giờ tiếp theo thả quà -->
+                <div class="p-5 sm:p-6 flex flex-col items-center justify-center text-center bg-amber-500/[0.03]">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300/90">
+                        Giờ thả quà tiếp
+                    </span>
+                    <div id="nextDropClock" class="mt-2 font-mono text-3xl sm:text-4xl font-black text-amber-400 nums-board tracking-tight">
+                        00:00
+                    </div>
+                </div>
+
+                <!-- 3. Đếm ngược còn bao nhiêu phút / giây -->
+                <div id="countdownCell" class="p-5 sm:p-6 flex flex-col items-center justify-center text-center bg-sky-500/[0.04] transition-colors duration-300">
+                    <span id="countdownLabel" class="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-300/90">
+                        Còn lại để thả quà
+                    </span>
+                    <div id="countdownClock" class="mt-2 font-mono text-3xl sm:text-4xl font-black text-white nums-board tracking-tight">
+                        00:00
+                    </div>
+                    <div id="countdownReadable" class="mt-1 text-xs font-medium text-slate-400 nums-board">
+                        0 phút 0 giây
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thanh điều khiển gọn: chọn chu kỳ, bật/tắt tiếng, thông báo 10 phút -->
+            <div class="px-5 sm:px-7 py-3.5 bg-slate-950/75 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2.5">
+                <!-- Chế độ tự động theo lịch & xem/chỉnh nhanh bảng mốc đổi chu kỳ -->
+                <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Chu kỳ theo lịch">
+                    <button id="btnAutoSchedule" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border bg-amber-400/20 text-amber-300 border-amber-400/60 transition active:scale-95">
+                        🗓️ Auto lịch
+                    </button>
+                    <button id="btnScheduleModal" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        Lịch đổi chu kỳ
+                    </button>
+                </div>
+
+                <!-- Tiếng & Thông báo khi còn 10 phút -->
+                <div class="flex items-center gap-2">
+                    <button id="btnSound" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                        🔊 Tiếng: Bật
+                    </button>
+                    <button id="btnNotif" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition active:scale-95">
+                        🔔 Báo 10p
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Modal xem & chỉnh nhanh bảng mốc đổi chu kỳ -->
+        <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+            <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-700/90 shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 bg-slate-800/70 border-b border-slate-800 flex items-center justify-between gap-3">
+                    <div>
+                        <h2 id="scheduleModalTitle" class="text-sm sm:text-base font-extrabold text-amber-300">
+                            Lịch tự động đổi chu kỳ thả quà
+                        </h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5">
+                            Tự áp dụng chu kỳ theo mốc ngày/giờ mà không cần chỉnh tay.
+                        </p>
+                    </div>
+                    <button id="btnCloseModal" type="button" class="h-8 w-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center transition">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                    <!-- Danh sách các mốc đổi chu kỳ -->
+                    <div id="scheduleList" class="space-y-2"></div>
+
+                    <!-- Thêm mốc đổi chu kỳ mới -->
+                    <form id="addScheduleForm" class="rounded-2xl bg-slate-950/75 border border-slate-800 p-3.5 space-y-3">
+                        <div class="text-xs font-bold text-slate-300">
+                            Thêm mốc chuyển chu kỳ mới
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="newEffectiveAt" class="block text-[11px] font-semibold text-slate-400 mb-1">
+                                    Áp dụng từ ngày & giờ
+                                </label>
+                                <input id="newEffectiveAt" type="datetime-local" required class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-amber-400" />
+                            </div>
+                            <div>
+                                <label for="newCycleHours" class="block text-[11px] font-semibold text-slate-400 mb-1">
+                                    Chu kỳ thả quà (giờ)
+                                </label>
+                                <select id="newCycleHours" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-amber-400">
+                                    <option value="1">1 tiếng / lần</option>
+                                    <option value="2">2 tiếng / lần</option>
+                                    <option value="3">3 tiếng / lần</option>
+                                    <option value="4" selected>4 tiếng / lần</option>
+                                    <option value="6">6 tiếng / lần</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <button id="btnResetSchedule" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                                Khôi phục mặc định (2h → 4h 01/07)
+                            </button>
+                            <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
+                                + Thêm mốc
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thông báo trạng thái nhỏ gọn trên trang -->
+        <div id="statusToast" class="hidden rounded-xl bg-slate-900/95 border border-slate-700 px-3.5 py-2 text-xs text-slate-200 flex items-center justify-between gap-2">
+            <span id="statusToastText"></span>
+            <button id="btnCloseToast" type="button" class="text-slate-400 hover:text-white font-semibold">✕</button>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Bảng hiển thị giờ thả quà Blox Fruits tự động theo chu kỳ mốc giờ cố định trong ngày.
+         * Tập trung duy nhất vào: Giờ hiện tại, Giờ thả quà tiếp theo, và Thời gian đếm ngược còn lại.
+         */
+        (function () {
+            const STORAGE_KEY = 'bf_gift_board_v2';
+            const ALERT_THRESHOLD_SEC = 600; // Cảnh báo khi còn <= 10 phút (600 giây)
+
+            /**
+             * Xây dựng lịch mốc đổi chu kỳ mặc định:
+             * - Từ đầu năm hiện tại chạy chu kỳ 2 tiếng/lần.
+             * - Từ 00:00 ngày 01/07 (của năm hiện tại nếu chưa qua, hoặc năm kế tiếp nếu đã qua 01/07) tự động chuyển sang 4 tiếng/lần.
+             */
+            function buildDefaultSchedule(nowMs = Date.now()) {
+                const now = new Date(nowMs);
+                const year = now.getFullYear();
+                const startOfYear = new Date(year, 0, 1, 0, 0, 0, 0).getTime();
+                const julyFirstCurrent = new Date(year, 6, 1, 0, 0, 0, 0).getTime();
+                const julyFirstTs = nowMs <= julyFirstCurrent
+                    ? julyFirstCurrent
+                    : new Date(year + 1, 6, 1, 0, 0, 0, 0).getTime();
+
+                return [
+                    { id: 'base-2h', effectiveAt: startOfYear, cycleHours: 2 },
+                    { id: 'july1-4h', effectiveAt: julyFirstTs, cycleHours: 4 }
+                ];
+            }
+
+            const state = {
+                autoSchedule: true,
+                manualCycleHours: 2,
+                schedule: buildDefaultSchedule(Date.now()),
+                soundEnabled: true,
+                dismissedKey: null,
+                notifiedKey: null
+            };
+
+            function normalizeSchedule(rawList) {
+                if (!Array.isArray(rawList) || rawList.length === 0) {
+                    return buildDefaultSchedule(Date.now());
+                }
+                const cleaned = rawList
+                    .map((item, idx) => ({
+                        id: String(item.id || `rule-${idx}-${Date.now()}`),
+                        effectiveAt: Number(item.effectiveAt),
+                        cycleHours: Number(item.cycleHours)
+                    }))
+                    .filter((item) => Number.isFinite(item.effectiveAt) && Number.isFinite(item.cycleHours) && item.cycleHours >= 0.5 && item.cycleHours <= 24)
+                    .sort((a, b) => a.effectiveAt - b.effectiveAt);
+
+                return cleaned.length > 0 ? cleaned : buildDefaultSchedule(Date.now());
+            }
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('bf_gift_board_v1') || 'null');
+                if (saved) {
+                    if (typeof saved.autoSchedule === 'boolean') state.autoSchedule = saved.autoSchedule;
+                    if (Number(saved.manualCycleHours) > 0) state.manualCycleHours = Number(saved.manualCycleHours);
+                    if (Array.isArray(saved.schedule)) state.schedule = normalizeSchedule(saved.schedule);
+                    if (typeof saved.soundEnabled === 'boolean') state.soundEnabled = saved.soundEnabled;
+                    if (typeof saved.dismissedKey === 'string') state.dismissedKey = saved.dismissedKey;
+                    if (typeof saved.notifiedKey === 'string') state.notifiedKey = saved.notifiedKey;
+                }
+            } catch (err) {
+                console.error('Lỗi đọc cấu hình:', err);
+            }
+
+            const dom = {
+                giftBoard: document.getElementById('giftBoard'),
+                boardBadge: document.getElementById('boardBadge'),
+                nowClock: document.getElementById('nowClock'),
+                nextDropClock: document.getElementById('nextDropClock'),
+                countdownCell: document.getElementById('countdownCell'),
+                countdownLabel: document.getElementById('countdownLabel'),
+                countdownClock: document.getElementById('countdownClock'),
+                countdownReadable: document.getElementById('countdownReadable'),
+                alertStrip: document.getElementById('alertStrip'),
+                alertStripText: document.getElementById('alertStripText'),
+                btnHideAlert: document.getElementById('btnHideAlert'),
+                btnAutoSchedule: document.getElementById('btnAutoSchedule'),
+                btnScheduleModal: document.getElementById('btnScheduleModal'),
+                scheduleModal: document.getElementById('scheduleModal'),
+                btnCloseModal: document.getElementById('btnCloseModal'),
+                scheduleList: document.getElementById('scheduleList'),
+                addScheduleForm: document.getElementById('addScheduleForm'),
+                newEffectiveAt: document.getElementById('newEffectiveAt'),
+                newCycleHours: document.getElementById('newCycleHours'),
+                btnResetSchedule: document.getElementById('btnResetSchedule'),
+                btnSound: document.getElementById('btnSound'),
+                btnNotif: document.getElementById('btnNotif'),
+                statusToast: document.getElementById('statusToast'),
+                statusToastText: document.getElementById('statusToastText'),
+                btnCloseToast: document.getElementById('btnCloseToast')
+            };
+
+            let audioCtx = null;
+            let lastBeepSec = -1;
+            let toastTimer = null;
+            let activeCycleCache = null;
+
+            function persist() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (err) {
+                    console.error('Lỗi lưu cấu hình:', err);
+                }
+            }
+
+            function pad2(n) {
+                return String(Math.floor(Math.max(0, n))).padStart(2, '0');
+            }
+
+            function formatCycleLabel(hours) {
+                return Number.isInteger(hours) ? `${hours}H` : `${hours}H`;
+            }
+
+            function formatDateTimeShort(ts) {
+                const d = new Date(ts);
+                return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+            }
+
+            function toDatetimeLocalValue(ts) {
+                const d = new Date(ts);
+                return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+            }
+
+            /**
+             * Xác định chu kỳ đang có hiệu lực tại thời điểm nowMs.
+             * Nếu bật autoSchedule, chọn mốc có effectiveAt <= nowMs gần nhất.
+             */
+            function getActiveCycleInfo(nowMs) {
+                if (!state.autoSchedule) {
+                    return {
+                        cycleHours: state.manualCycleHours,
+                        source: 'manual',
+                        nextRule: null
+                    };
+                }
+
+                const sorted = normalizeSchedule(state.schedule);
+                let currentRule = sorted[0];
+                let nextRule = null;
+
+                for (let i = 0; i < sorted.length; i++) {
+                    if (sorted[i].effectiveAt <= nowMs) {
+                        currentRule = sorted[i];
+                    } else if (!nextRule) {
+                        nextRule = sorted[i];
+                    }
+                }
+
+                return {
+                    cycleHours: currentRule.cycleHours,
+                    source: 'auto',
+                    currentRule,
+                    nextRule
+                };
+            }
+
+            function formatCountdown(totalSec) {
+                const s = Math.max(0, Math.floor(totalSec));
+                const hours = Math.floor(s / 3600);
+                const mins = Math.floor((s % 3600) / 60);
+                const secs = s % 60;
+                const clockStr = hours > 0 ? `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}` : `${pad2(mins)}:${pad2(secs)}`;
+                const readableStr = hours > 0
+                    ? `${hours} giờ ${mins} phút ${secs} giây`
+                    : `${mins} phút ${secs} giây`;
+                return { clockStr, readableStr };
+            }
+
+            /**
+             * Tìm mốc giờ thả quà kế tiếp gần nhất dựa theo chu kỳ đang áp dụng (tự động đổi khi vượt mốc lịch).
+             */
+            function getNextDropTime(nowMs) {
+                const info = getActiveCycleInfo(nowMs);
+                const cycleHours = info.cycleHours;
+                const now = new Date(nowMs);
+                const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+                const stepMs = cycleHours * 3600 * 1000;
+                const slotsPerDay = Math.floor((24 * 3600 * 1000) / stepMs);
+
+                for (let i = 0; i < slotsPerDay; i++) {
+                    const candidate = startOfDay + i * stepMs;
+                    if (candidate > nowMs) {
+                        const d = new Date(candidate);
+                        return { ts: candidate, hhmm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, cycleHours };
+                    }
+                }
+
+                const tomorrowZero = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).getTime();
+                const d0 = new Date(tomorrowZero);
+                return { ts: tomorrowZero, hhmm: `${pad2(d0.getHours())}:${pad2(d0.getMinutes())}`, cycleHours };
+            }
+
+            function showToast(msg) {
+                dom.statusToastText.textContent = msg;
+                dom.statusToast.classList.remove('hidden');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    dom.statusToast.classList.add('hidden');
+                }, 3800);
+            }
+
+            function playChime() {
+                if (!state.soundEnabled) return;
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!audioCtx) audioCtx = new AudioContextClass();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                    const t = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(880, t);
+                    osc.frequency.setValueAtTime(1174.66, t + 0.12);
+                    gain.gain.setValueAtTime(0.001, t);
+                    gain.gain.exponentialRampToValueAtTime(0.16, t + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.34);
+                } catch (err) {
+                    console.error('Lỗi phát âm thanh:', err);
+                }
+            }
+
+            function sendBrowserAlert(title, body, key) {
+                if (!('Notification' in window)) return;
+                if (Notification.permission !== 'granted') return;
+                if (state.notifiedKey === key) return;
+
+                try {
+                    new Notification(title, { body, tag: key, renotify: true });
+                    state.notifiedKey = key;
+                    persist();
+                } catch (err) {
+                    console.error('Lỗi gửi thông báo:', err);
+                }
+            }
+
+            function renderScheduleList() {
+                const nowMs = Date.now();
+                const sorted = normalizeSchedule(state.schedule);
+                const activeInfo = getActiveCycleInfo(nowMs);
+
+                dom.scheduleList.innerHTML = '';
+                sorted.forEach((rule) => {
+                    const isActive = state.autoSchedule && activeInfo.currentRule && activeInfo.currentRule.id === rule.id;
+                    const isUpcoming = rule.effectiveAt > nowMs;
+
+                    const row = document.createElement('div');
+                    row.className = isActive
+                        ? 'rounded-2xl bg-amber-500/10 border border-amber-400/50 px-3.5 py-2.5 flex items-center justify-between gap-2'
+                        : 'rounded-2xl bg-slate-950/60 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2';
+
+                    const left = document.createElement('div');
+                    left.className = 'min-w-0';
+
+                    const topLine = document.createElement('div');
+                    topLine.className = 'flex items-center gap-2 flex-wrap';
+
+                    const cycleBadge = document.createElement('span');
+                    cycleBadge.className = 'font-mono text-xs font-extrabold px-2 py-0.5 rounded-lg bg-amber-400/20 text-amber-300';
+                    cycleBadge.textContent = `${rule.cycleHours} TIẾNG / LẦN`;
+                    topLine.appendChild(cycleBadge);
+
+                    if (isActive) {
+                        const tag = document.createElement('span');
+                        tag.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+                        tag.textContent = 'Đang chạy';
+                        topLine.appendChild(tag);
+                    } else if (isUpcoming) {
+                        const tag = document.createElement('span');
+                        tag.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300';
+                        tag.textContent = 'Sắp tới';
+                        topLine.appendChild(tag);
+                    }
+
+                    const timeLine = document.createElement('div');
+                    timeLine.className = 'text-xs font-mono text-slate-300 mt-1';
+                    timeLine.textContent = `Từ ${formatDateTimeShort(rule.effectiveAt)}`;
+
+                    left.appendChild(topLine);
+                    left.appendChild(timeLine);
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'shrink-0 px-2.5 py-1 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-500/20 border border-rose-500/30 transition';
+                    delBtn.textContent = 'Xóa';
+                    delBtn.disabled = sorted.length <= 1;
+                    if (sorted.length <= 1) {
+                        delBtn.className += ' opacity-40 cursor-not-allowed';
+                    } else {
+                        delBtn.addEventListener('click', () => {
+                            state.schedule = sorted.filter((item) => item.id !== rule.id);
+                            state.dismissedKey = null;
+                            state.notifiedKey = null;
+                            persist();
+                            renderScheduleList();
+                            syncControlsUI();
+                            renderTick();
+                            showToast('Đã xóa mốc đổi chu kỳ.');
+                        });
+                    }
+
+                    row.appendChild(left);
+                    row.appendChild(delBtn);
+                    dom.scheduleList.appendChild(row);
+                });
+            }
+
+            function syncControlsUI() {
+                const nowMs = Date.now();
+                const info = getActiveCycleInfo(nowMs);
+                dom.boardBadge.textContent = info.source === 'auto'
+                    ? `AUTO • CHU KỲ ${formatCycleLabel(info.cycleHours)}`
+                    : `CHU KỲ ${formatCycleLabel(info.cycleHours)}`;
+
+                dom.btnAutoSchedule.className = state.autoSchedule
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-amber-400/20 text-amber-300 border-amber-400/60 transition active:scale-95'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-800/80 text-slate-400 border-slate-700 hover:bg-slate-700 transition active:scale-95';
+                dom.btnAutoSchedule.textContent = state.autoSchedule ? '🗓️ Auto lịch: Bật' : '🗓️ Auto lịch: Tắt';
+
+                dom.btnSound.textContent = state.soundEnabled ? '🔊 Tiếng: Bật' : '🔇 Tiếng: Tắt';
+                dom.btnSound.className = state.soundEnabled
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition active:scale-95'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 transition active:scale-95';
+
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    dom.btnNotif.textContent = '🔔 Báo 10p: Bật';
+                    dom.btnNotif.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 transition active:scale-95';
+                } else {
+                    dom.btnNotif.textContent = '🔔 Báo 10p';
+                    dom.btnNotif.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95';
+                }
+            }
+
+            function renderTick() {
+                const nowMs = Date.now();
+                const now = new Date(nowMs);
+
+                // Tự động cập nhật badge & tính toán ngay khi mốc lịch kích hoạt
+                const activeInfo = getActiveCycleInfo(nowMs);
+                const cycleSignature = `${activeInfo.source}-${activeInfo.cycleHours}`;
+                if (activeCycleCache !== cycleSignature) {
+                    const hadPrev = activeCycleCache !== null;
+                    activeCycleCache = cycleSignature;
+                    syncControlsUI();
+                    if (hadPrev && state.autoSchedule) {
+                        showToast(`Đã tự động chuyển sang chu kỳ ${activeInfo.cycleHours} tiếng/lần theo lịch.`);
+                    }
+                }
+
+                // 1. Giờ hiện tại
+                dom.nowClock.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+
+                // 2. Giờ thả quà tiếp theo
+                const nextDrop = getNextDropTime(nowMs);
+                dom.nextDropClock.textContent = nextDrop.hhmm;
+
+                // 3. Đếm ngược còn bao nhiêu phút / giây
+                const remainSec = Math.max(0, Math.floor((nextDrop.ts - nowMs) / 1000));
+                const formatted = formatCountdown(remainSec);
+                dom.countdownClock.textContent = formatted.clockStr;
+                dom.countdownReadable.textContent = formatted.readableStr;
+
+                const alertKey = `${nextDrop.cycleHours}-${nextDrop.ts}`;
+
+                if (remainSec <= ALERT_THRESHOLD_SEC) {
+                    dom.giftBoard.classList.add('urgent-board', 'border-rose-500/70');
+                    dom.giftBoard.classList.remove('border-slate-700/80');
+                    dom.countdownCell.className = 'p-5 sm:p-6 flex flex-col items-center justify-center text-center bg-rose-500/15 transition-colors duration-300';
+                    dom.countdownLabel.className = 'text-[11px] font-bold uppercase tracking-[0.16em] text-rose-300';
+                    dom.countdownClock.className = 'mt-2 font-mono text-3xl sm:text-4xl font-black text-rose-300 nums-board tracking-tight';
+
+                    dom.alertStripText.textContent = `Sắp thả quà lúc ${nextDrop.hhmm} — còn ${formatted.readableStr}!`;
+                    if (state.dismissedKey !== alertKey) {
+                        dom.alertStrip.classList.remove('hidden');
+                    }
+
+                    if (remainSec % 30 === 0 && lastBeepSec !== remainSec) {
+                        lastBeepSec = remainSec;
+                        playChime();
+                    }
+
+                    sendBrowserAlert(
+                        `Thả quà lúc ${nextDrop.hhmm} • Còn ${formatted.readableStr}`,
+                        'Chuẩn bị vào khu vực nhặt quà Blox Fruits.',
+                        alertKey
+                    );
+                } else {
+                    dom.giftBoard.classList.remove('urgent-board', 'border-rose-500/70');
+                    dom.giftBoard.classList.add('border-slate-700/80');
+                    dom.countdownCell.className = 'p-5 sm:p-6 flex flex-col items-center justify-center text-center bg-sky-500/[0.04] transition-colors duration-300';
+                    dom.countdownLabel.className = 'text-[11px] font-bold uppercase tracking-[0.16em] text-sky-300/90';
+                    dom.countdownClock.className = 'mt-2 font-mono text-3xl sm:text-4xl font-black text-white nums-board tracking-tight';
+                    dom.alertStrip.classList.add('hidden');
+                }
+            }
+
+            dom.btnAutoSchedule.addEventListener('click', () => {
+                state.autoSchedule = !state.autoSchedule;
+                if (!state.autoSchedule) {
+                    state.manualCycleHours = getActiveCycleInfo(Date.now()).cycleHours;
+                }
+                activeCycleCache = null;
+                state.dismissedKey = null;
+                state.notifiedKey = null;
+                persist();
+                syncControlsUI();
+                renderTick();
+                showToast(state.autoSchedule ? 'Đã bật tự động đổi chu kỳ theo lịch.' : `Đã khóa tạm chu kỳ ${state.manualCycleHours}h.`);
+            });
+
+            dom.btnScheduleModal.addEventListener('click', () => {
+                const defaultNext = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+                defaultNext.setHours(0, 0, 0, 0);
+                dom.newEffectiveAt.value = toDatetimeLocalValue(defaultNext.getTime());
+                renderScheduleList();
+                dom.scheduleModal.classList.remove('hidden');
+            });
+
+            dom.btnCloseModal.addEventListener('click', () => {
+                dom.scheduleModal.classList.add('hidden');
+            });
+
+            dom.scheduleModal.addEventListener('click', (e) => {
+                if (e.target === dom.scheduleModal) {
+                    dom.scheduleModal.classList.add('hidden');
+                }
+            });
+
+            dom.addScheduleForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const parsedTs = new Date(dom.newEffectiveAt.value).getTime();
+                const hours = Number(dom.newCycleHours.value);
+                if (!Number.isFinite(parsedTs) || !(hours > 0)) {
+                    showToast('Ngày giờ hoặc chu kỳ chưa hợp lệ.');
+                    return;
+                }
+
+                state.autoSchedule = true;
+                state.schedule = normalizeSchedule([
+                    ...state.schedule,
+                    { id: `rule-${Date.now()}`, effectiveAt: parsedTs, cycleHours: hours }
+                ]);
+                activeCycleCache = null;
+                state.dismissedKey = null;
+                state.notifiedKey = null;
+                persist();
+                renderScheduleList();
+                syncControlsUI();
+                renderTick();
+                showToast(`Đã thêm mốc ${hours}h từ ${formatDateTimeShort(parsedTs)}.`);
+            });
+
+            dom.btnResetSchedule.addEventListener('click', () => {
+                state.autoSchedule = true;
+                state.schedule = buildDefaultSchedule(Date.now());
+                activeCycleCache = null;
+                state.dismissedKey = null;
+                state.notifiedKey = null;
+                persist();
+                renderScheduleList();
+                syncControlsUI();
+                renderTick();
+                showToast('Đã khôi phục lịch mặc định (2h → 4h từ 00:00 01/07).');
+            });
+
+            dom.btnSound.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                persist();
+                syncControlsUI();
+                if (state.soundEnabled) playChime();
+                showToast(state.soundEnabled ? 'Đã bật âm báo.' : 'Đã tắt âm báo.');
+            });
+
+            dom.btnNotif.addEventListener('click', async () => {
+                if (!('Notification' in window)) {
+                    showToast('Trình duyệt không hỗ trợ thông báo đẩy.');
+                    return;
+                }
+                try {
+                    const perm = await Notification.requestPermission();
+                    syncControlsUI();
+                    if (perm === 'granted') {
+                        showToast('Đã bật thông báo khi còn 10 phút.');
+                    } else {
+                        showToast('Chưa cấp quyền thông báo trên trình duyệt.');
+                    }
+                } catch (err) {
+                    showToast('Không thể bật thông báo trên thiết bị này.');
+                }
+            });
+
+            dom.btnHideAlert.addEventListener('click', () => {
+                dom.alertStrip.classList.add('hidden');
+                const nextDrop = getNextDropTime(Date.now());
+                state.dismissedKey = `${nextDrop.cycleHours}-${nextDrop.ts}`;
+                persist();
+            });
+
+            dom.btnCloseToast.addEventListener('click', () => {
+                dom.statusToast.classList.add('hidden');
+            });
+
+            syncControlsUI();
+            renderTick();
+            setInterval(renderTick, 1000);
+        })();
+    </script>
+</body>
+</html>
